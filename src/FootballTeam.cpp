@@ -1,5 +1,7 @@
 #include "FootballTeam.hpp"
 
+namespace FootballApp {
+
 // cerinta 3 / Item 4: Constructor folosind lista de initializare
 FootballTeam::FootballTeam(const std::string& name, int size) 
     : teamName(name), squadSize(size) {
@@ -25,10 +27,7 @@ FootballTeam::FootballTeam(const FootballTeam& other)
     }
 }
 
-
-// ================= NOILE CERINTE (L5) =================
-
-// Item 10, 11, 12 implementate in operatorul =
+// Item 10, 11, 12 implementate in Copy Assignment Operator
 FootballTeam& FootballTeam::operator=(const FootballTeam& rhs) {
     std::cout << "[Copy Assignment] Transferam datele din '" << rhs.teamName << "' in '" << teamName << "'.\n";
 
@@ -38,7 +37,6 @@ FootballTeam& FootballTeam::operator=(const FootballTeam& rhs) {
         return *this; // Item 10
     }
 
-    // Eliberam memoria lotului curent inainte de a suprascrie
     delete[] players;
 
     // Item 12: Copiere completa a tuturor atributelor
@@ -54,8 +52,29 @@ FootballTeam& FootballTeam::operator=(const FootballTeam& rhs) {
     return *this;
 }
 
-// ======================================================
+// Lucrarea 7: Move Assignment Operator
+FootballTeam& FootballTeam::operator=(FootballTeam&& rhs) noexcept {
+    std::cout << "[Move Assignment] Mutam resursele din '" << rhs.teamName << "' in '" << teamName << "'.\n";
 
+    if (this == &rhs) {
+        return *this;
+    }
+
+    // Eliberam memoria veche a obiectului curent
+    delete[] players;
+
+    // Preluam pointerul si datele de la rhs
+    teamName = rhs.teamName + " (Mutat prin =)";
+    squadSize = rhs.squadSize;
+    players = rhs.players;
+
+    // Lasam sursa intr-o stare sigura
+    rhs.players = nullptr;
+    rhs.squadSize = 0;
+    rhs.teamName = "Echipa Golita (Move Assignment)";
+
+    return *this;
+}
 
 // cerinta 6: Move constructor (Steal the memory)
 FootballTeam::FootballTeam(FootballTeam&& other) noexcept 
@@ -66,6 +85,17 @@ FootballTeam::FootballTeam(FootballTeam&& other) noexcept
     other.players = nullptr;
     other.squadSize = 0;
     other.teamName = "Echipa Fantoma (Desfiintata)";
+}
+
+// Lucrarea 7: Operator << supraincarcat
+std::ostream& operator<<(std::ostream& os, const FootballTeam& team) {
+    os << "Echipa: " << team.teamName << " (Jucatori: " << team.squadSize << ")";
+    return os;
+}
+
+// Lucrarea 7: Implementare functie virtuala din ITeam
+void FootballTeam::playMatch() const {
+    std::cout << "[FootballTeam] " << teamName << " joaca un meci demonstrativ.\n";
 }
 
 // incapsulare
@@ -89,3 +119,5 @@ void FootballTeam::printRoster() const {
 std::string FootballTeam::getName() const {
     return teamName;
 }
+
+} // namespace FootballApp
