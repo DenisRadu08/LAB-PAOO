@@ -1,13 +1,12 @@
 #pragma once
 #include <string>
 #include <iostream>
+#include <semaphore>
+#include <cstddef>
 
 namespace FootballApp {
 
-// Lucrarea 6 - Item 13: Use objects to manage resources (RAII)
-// Lucrarea 6 - Item 14: Think carefully about copying behavior in resource-managing classes
-// Aceasta clasa blocheaza accesul pe stadion in constructor si il elibereaza automat in destructor.
-// Copierea este interzisa explicit (= delete) pentru ca doua obiecte nu pot detine acelasi lock.
+// Lucrarea 6 - Item 13 & 14: Clasa RAII pentru blocarea unei resurse unice
 class StadiumLock {
 private:
     std::string stadiumName;
@@ -24,6 +23,26 @@ public:
     // Item 14: Interzicem copierea unui obiect care gestioneaza o resursa unica
     StadiumLock(const StadiumLock&) = delete;
     StadiumLock& operator=(const StadiumLock&) = delete;
+};
+
+// Lucrarea 8: Wrapper RAII pentru std::counting_semaphore
+// Apeleaza acquire() in constructor si release() automat in destructor
+template <std::ptrdiff_t MaxCount>
+class SemaphoreGuard {
+private:
+    std::counting_semaphore<MaxCount>& sem;
+
+public:
+    explicit SemaphoreGuard(std::counting_semaphore<MaxCount>& s) : sem(s) {
+        sem.acquire();
+    }
+
+    ~SemaphoreGuard() {
+        sem.release();
+    }
+
+    SemaphoreGuard(const SemaphoreGuard&) = delete;
+    SemaphoreGuard& operator=(const SemaphoreGuard&) = delete;
 };
 
 } // namespace FootballApp

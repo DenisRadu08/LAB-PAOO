@@ -5,6 +5,10 @@
 #include <utility>
 #include <memory>
 #include <vector>
+#include <thread>
+#include <mutex>
+#include <semaphore>
+#include <chrono>
 
 using namespace FootballApp;
 
@@ -18,6 +22,32 @@ FootballTeam createDreamTeam() {
     dt.setPlayer(0, "Salah");
     dt.setPlayer(1, "Szoboszlai");
     return dt; 
+}
+
+// Lucrarea 8: Functie rulata pe fire de executie paralele
+// Foloseste semafor RAII (max 2 echipe simultan pe teren), mutex RAII pentru cout si shared_ptr
+void trainingSession(int sessionId,
+                     std::shared_ptr<FootballTeam> team,
+                     std::counting_semaphore<2>& pitchSemaphore,
+                     std::mutex& printMutex) {
+    // Semafor RAII: blocheaza un loc pe teren; il elibereaza automat la iesirea din functie
+    SemaphoreGuard<2> semGuard(pitchSemaphore);
+
+    {
+        // Mutex RAII: protejeaza afisarea in consola impotriva intercalarii
+        std::lock_guard<std::mutex> lock(printMutex);
+        std::cout << "[Thread " << sessionId << "] " << team->getName()
+                  << " a intrat pe terenul de antrenament (use_count=" << team.use_count() << ").\n";
+    }
+
+    // Simulam durata antrenamentului
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+
+    {
+        std::lock_guard<std::mutex> lock(printMutex);
+        std::cout << "[Thread " << sessionId << "] " << team->getName()
+                  << " a terminat antrenamentul si elibereaza terenul.\n";
+    }
 }
 
 int main() {
@@ -81,21 +111,18 @@ int main() {
 
     std::cout << "\n=== SCENARIUL 8: Item 13 & 14 (RAII, Smart Pointers, Copy Policy) ===\n";
     {
-        // Item 13: RAII cu clasa proprie (resursa se elibereaza la iesirea din scope)
         StadiumLock anfieldLock("Anfield");
         // StadiumLock copyLock = anfieldLock; // Eroare de compilare (Item 14: = delete)
 
-        // Item 13: std::unique_ptr (ownership exclusiv, eliberare automata)
         std::unique_ptr<FootballTeam> uniqueTeam = std::make_unique<FootballTeam>("Inter Milan", 1);
         uniqueTeam->setPlayer(0, "Lautaro");
         std::cout << "Unique ptr -> " << *uniqueTeam << "\n";
 
-        // Item 14: std::shared_ptr (reference counting - copierea creste contorul)
         std::shared_ptr<FootballTeam> sharedTeam1 = std::make_shared<FootballTeam>("AC Milan", 1);
         sharedTeam1->setPlayer(0, "Leao");
-        std::shared_ptr<FootballTeam> sharedTeam2 = sharedTeam1; // Ambii detin resursa
+        std::shared_ptr<FootballTeam> sharedTeam2 = sharedTeam1;
         std::cout << "Shared ptr use_count: " << sharedTeam1.use_count() << " (" << *sharedTeam2 << ")\n";
-    } // Aici anfieldLock, uniqueTeam si sharedTeam sunt distruse automat!
+    }
 
     // ==========================================================
     // ============ ADAUGARI LUCRAREA 7 (Move =, Polimorfism) ===
@@ -109,20 +136,43 @@ int main() {
     FootballTeam bayern("Bayern", 1);
     bayern.setPlayer(0, "Kane");
 
-    // Folosim Move Assignment (=) in loc de Copy Assignment
     bayern = std::move(barcelona);
     std::cout << "Dupa Move Assignment:\n";
     std::cout << "  Sursa: " << barcelona << "\n";
     std::cout << "  Destinatie: " << bayern << "\n";
 
     std::cout << "\n=== SCENARIUL 10: Interfata, Mostenire si Polimorfism ===\n";
-    // Vector de pointeri catre interfata ITeam (folosind unique_ptr pentru siguranta)
     std::vector<std::unique_ptr<ITeam>> tournamentTeams;
     tournamentTeams.push_back(std::make_unique<ClubTeam>("Manchester City", 2, "Premier League"));
     tournamentTeams.push_back(std::make_unique<NationalTeam>("Romania", 2, "UEFA"));
 
     for (const auto& team : tournamentTeams) {
-        team->playMatch(); // Apel polimorfic (se apeleaza metoda fiecarei subclase)
+        team->playMatch();
+    }
+
+    // ==========================================================
+    // ============ ADAUGARI LUCRAREA 8 (Threads, Sem, RAII) ====
+    // ==========================================================
+
+    std::cout << "\n=== SCENARIUL 11: Fire de executie, Semafor RAII, Mutex RAII si Smart Pointers ===\n";
+    {
+        // Semafor care permite maxim 2 thread-uri simultan
+        std::counting_semaphore<2> pitchSemaphore(2);
+        std::mutex printMutex;
+
+        // Pointer RAII partajat intre thread-uri
+        auto sharedSquad = std::make_shared<FootballTeam>("Liverpool Academy", 2);
+        sharedSquad->setPlayer(0, "Jucator A");
+        sharedSquad->setPlayer(1, "Jucator B");
+
+        std::vector<std::thread> threads;
+        for (int i = 1; i <= 4; ++i) {
+            threads.emplace_back(trainingSession, i, sharedSquad, std::ref(pitchSemaphore), std::ref(printMutex));
+        }
+
+        for (auto& t : threads) {
+            t.join();
+        }
     }
 
     std::cout << "\n=== SFARSIT (Se apeleaza destructorii) ===\n";

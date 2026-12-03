@@ -60,15 +60,12 @@ FootballTeam& FootballTeam::operator=(FootballTeam&& rhs) noexcept {
         return *this;
     }
 
-    // Eliberam memoria veche a obiectului curent
     delete[] players;
 
-    // Preluam pointerul si datele de la rhs
     teamName = rhs.teamName + " (Mutat prin =)";
     squadSize = rhs.squadSize;
     players = rhs.players;
 
-    // Lasam sursa intr-o stare sigura
     rhs.players = nullptr;
     rhs.squadSize = 0;
     rhs.teamName = "Echipa Golita (Move Assignment)";
